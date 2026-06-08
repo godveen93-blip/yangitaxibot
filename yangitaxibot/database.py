@@ -1,16 +1,22 @@
+"""
+Database module for the Taxi Bot.
+Handles all database operations using aiosqlite.
+"""
 import aiosqlite
-import asyncio
-from datetime import datetime
-from typing import Optional, Dict, Any
+from datetime import datetime, timedelta
+from typing import Optional, Dict, Any, List
 
-DB_PATH = "taxibot.db"
+from config import Config
 
 
 class Database:
-    def __init__(self):
-        self.db_path = DB_PATH
+    """Database handler for taxi bot operations."""
+    
+    def __init__(self, db_path: str = None):
+        self.db_path = db_path or Config.DB_PATH
 
     async def init(self):
+        """Initialize database tables."""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute("""
                 CREATE TABLE IF NOT EXISTS users (
@@ -141,6 +147,7 @@ class Database:
             await db.commit()
 
     async def register_driver(self, user_id: int, phone: str, car_number: str):
+        """Register a user as a taxi driver."""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 """
@@ -159,9 +166,9 @@ class Database:
             await db.execute(
                 """
                 INSERT OR IGNORE INTO balances (user_id, balance)
-                VALUES (?, 10000)
+                VALUES (?, ?)
             """,
-                (user_id,),
+                (user_id, Config.DRIVER_BONUS),
             )
             await db.commit()
 
@@ -200,24 +207,25 @@ class Database:
             await db.commit()
 
     async def deduct_for_passenger(self, user_id: int):
+        """Deduct fee from driver's balance for accepting a passenger."""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 """
                 UPDATE balances 
-                SET balance = balance - 1000, 
+                SET balance = balance - ?, 
                     passengers_count = passengers_count + 1,
-                    total_spent = total_spent + 1000,
+                    total_spent = total_spent + ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE user_id = ?
             """,
-                (user_id,),
+                (Config.PASSENGER_FEE, Config.PASSENGER_FEE, user_id),
             )
             await db.execute(
                 """
                 INSERT INTO transactions (user_id, amount, transaction_type, description)
-                VALUES (?, -1000, 'passenger_fee', 'Yo''lovchi qabul qilindi')
+                VALUES (?, ?, 'passenger_fee', 'Yo''lovchi qabul qilindi')
             """,
-                (user_id,),
+                (user_id, -Config.PASSENGER_FEE),
             )
             await db.commit()
 
@@ -267,8 +275,9 @@ class Database:
         to_loc: str,
         seats: int = 4,
     ) -> int:
+        """Create a new order in the database."""
         async with aiosqlite.connect(self.db_path) as db:
-            expires_at = datetime.now().replace(minute=datetime.now().minute + 60)
+            expires_at = datetime.now().replace(minute=datetime.now().minute + Config.ORDER_EXPIRY_MINUTES)
             cursor = await db.execute(
                 """
                 INSERT INTO orders 
@@ -323,10 +332,9 @@ class Database:
             return row[0] if row else 0
 
     async def check_spam(self, user_id: int) -> bool:
-        from datetime import timedelta
-
+        """Check if user has exceeded spam limit."""
         async with aiosqlite.connect(self.db_path) as db:
-            two_min_ago = datetime.now() - timedelta(minutes=2)
+            two_min_ago = datetime.now() - timedelta(minutes=Config.SPAM_TIME_WINDOW_MINUTES)
             cursor = await db.execute(
                 """
                 SELECT COUNT(*) FROM spam_log 
@@ -336,9 +344,10 @@ class Database:
             )
             row = await cursor.fetchone()
             count = row[0] if row else 0
-            return count < 3
+            return count < Config.SPAM_MAX_ATTEMPTS
 
     async def log_spam(self, user_id: int, action_type: str):
+        """Log user action for spam detection."""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 "INSERT INTO spam_log (user_id, action_type) VALUES (?, ?)",
@@ -347,6 +356,7 @@ class Database:
             await db.commit()
 
     async def has_active_order(self, user_id: int, order_type: str) -> bool:
+        """Check if user has an active order of specified type."""
         async with aiosqlite.connect(self.db_path) as db:
             cursor = await db.execute(
                 """
@@ -359,6 +369,7 @@ class Database:
             return row[0] > 0 if row else False
 
     async def get_user_stats(self, user_id: int) -> Dict[str, Any]:
+        """Get user statistics including balance and passenger count."""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             cursor = await db.execute(
@@ -370,6 +381,7 @@ class Database:
             return {"balance": 0, "passengers_count": 0, "total_spent": 0}
 
     async def get_all_stats(self) -> Dict[str, Any]:
+        """Get overall system statistics."""
         async with aiosqlite.connect(self.db_path) as db:
             db.row_factory = aiosqlite.Row
             users_count = await db.execute_scalar("SELECT COUNT(*) FROM users")
@@ -397,6 +409,7 @@ class Database:
             }
 
     async def cleanup_expired_orders(self):
+        """Mark expired orders as expired."""
         async with aiosqlite.connect(self.db_path) as db:
             await db.execute(
                 """

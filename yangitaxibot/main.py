@@ -1,7 +1,9 @@
+"""
+Taxi Bot - Main application module.
+Handles Telegram bot commands and message processing for taxi ride sharing.
+"""
 import asyncio
-import json
 import logging
-import os
 import tempfile
 from datetime import datetime
 from typing import Optional, Dict, Any
@@ -10,8 +12,6 @@ from telegram import (
     Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
-    BotCommand,
-    MessageEntity,
 )
 from telegram.ext import (
     Application,
@@ -23,6 +23,7 @@ from telegram.ext import (
 )
 from telegram.constants import ChatType
 
+from config import Config
 from database import Database
 from ai_parser import AIParser
 
@@ -31,11 +32,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
-ADMIN_IDS = [123456789]
-
 db = Database()
-parser = AIParser("locations.json")
+parser = AIParser(Config.LOCATIONS_FILE)
 
 
 async def detect_group_location(chat_id: int, chat_title: str, chat_description: str) -> str:
@@ -144,7 +142,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def admin_add_balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
 
-    if user.id not in ADMIN_IDS:
+    if user.id not in Config.ADMIN_IDS:
         return
 
     if len(context.args) < 2:
@@ -180,7 +178,7 @@ async def admin_add_balance(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
 
-    if user.id not in ADMIN_IDS:
+    if user.id not in Config.ADMIN_IDS:
         await update.message.reply_text("Faqat adminlar uchun.")
         return
 
@@ -294,7 +292,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not parsed:
         return
 
-    if parsed["confidence"] < 0.60:
+    if parsed["confidence"] < Config.CONFIDENCE_THRESHOLD:
         return
 
     if not await db.check_spam(user.id):
@@ -327,9 +325,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         balance = await db.get_balance(user.id)
-        if balance < 1000:
+        if balance < Config.MIN_BALANCE_FOR_DRIVER:
             msg = await update.message.reply_text(
-                "❌ Balans yetarli emas. Minimal 1000 so'm bo'lishi kerak."
+                f"❌ Balans yetarli emas. Minimal {Config.MIN_BALANCE_FOR_DRIVER} so'm bo'lishi kerak."
             )
             await asyncio.sleep(5)
             await msg.delete()
@@ -352,7 +350,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     await update.message.delete()
 
-    await asyncio.sleep(3600)
+    await asyncio.sleep(Config.ORDER_EXPIRY_MINUTES * 60)
     await db.close_order(order_id)
 
 
@@ -609,7 +607,7 @@ async def handle_location_page(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def cleanup_task(application: Application):
     while True:
-        await asyncio.sleep(600)
+        await asyncio.sleep(Config.CLEANUP_INTERVAL_SECONDS)
         await db.cleanup_expired_orders()
         logger.info("Cleanup task completed.")
 
@@ -640,7 +638,7 @@ async def delete_non_order_messages(update: Update, context: ContextTypes.DEFAUL
 
 
 def main():
-    application = Application.builder().token(TOKEN).build()
+    application = Application.builder().token(Config.TOKEN).build()
 
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))

@@ -1,13 +1,22 @@
+"""
+AI Parser module for the Taxi Bot.
+Parses user messages to extract order information (passenger/driver, locations, seats).
+"""
 import json
 import re
 from typing import Optional, Dict, Any, List, Tuple
 from difflib import SequenceMatcher
 
+from config import Config
+
 
 class AIParser:
-    def __init__(self, locations_file: str = "locations.json"):
-        self.locations = self._load_locations(locations_file)
-        self.default_location = "Qizilqosh"
+    """Parser for extracting taxi order information from user messages."""
+    
+    def __init__(self, locations_file: str = None):
+        self.locations_file = locations_file or Config.LOCATIONS_FILE
+        self.locations = self._load_locations(self.locations_file)
+        self.default_location = Config.DEFAULT_LOCATION
 
         self.passenger_keywords = [
             "boraman",
@@ -70,6 +79,7 @@ class AIParser:
         return SequenceMatcher(None, a.lower(), b.lower()).ratio()
 
     def _find_location(self, text: str) -> Optional[str]:
+        """Find location name in text using exact match and fuzzy matching."""
         normalized = self._normalize_text(text)
         words = normalized.split()
 
@@ -97,6 +107,7 @@ class AIParser:
         return best_match
 
     def _extract_seats(self, text: str) -> int:
+        """Extract number of available seats from driver message."""
         patterns = [
             r"(\d+)\s*kishiga\s*joy\s*bor",
             r"(\d+)\s*kishi\s*joy\s*bor",
