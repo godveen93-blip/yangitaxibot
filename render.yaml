@@ -1,0 +1,19 @@
+services:
+  - type: worker
+    name: yangi-taxi-bot
+    env: python
+    region: frankfurt
+    plan: starter
+    buildCommand: pip install -r yangitaxibot/requirements.txt
+    startCommand: cd yangitaxibot && python main.py
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: ADMIN_IDS
+        sync: false
+      - key: DB_PATH
+        value: /data/taxibot.db
+    disk:
+      name: bot-data
+      mountPath: /data
+      sizeGB: 1
