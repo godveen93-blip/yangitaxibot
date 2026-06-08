@@ -1,56 +1,71 @@
-# yangitaxibot
+# Telegram Taxi Bot
 
-A taxi booking and management bot.
-
-## Description
-
-yangitaxibot is a bot designed to facilitate taxi booking and management services.
+Telegram bot for taxi ride sharing with AI-powered location parsing.
 
 ## Features
 
-- Taxi booking functionality
-- Ride management
-- User authentication
-- Payment integration
+- AI-powered location detection from group chat names
+- Automatic order management
+- Spam prevention
+- Admin controls
+- Persistent database storage
 
-## Installation
+## Deploy to Render
+
+### Quick Setup:
+
+1. **Push code to GitHub** (if not already done):
+   ```bash
+   git add .
+   git commit -m "Add Render configuration"
+   git push origin main
+   ```
+
+2. **Create service on Render:**
+   - Go to [render.com](https://render.com) and sign in
+   - Click "New +" → "Web Service"
+   - Connect your GitHub repository
+   - Render will automatically detect `render.yaml`
+
+3. **Configure Environment Variables** in Render dashboard:
+   - `TELEGRAM_BOT_TOKEN` - Get from [@BotFather](https://t.me/BotFather)
+   - `ADMIN_IDS` - Your Telegram user ID(s), comma-separated (e.g., `123456789`)
+
+4. **Deploy:**
+   - Click "Create Web Service"
+   - Monitor logs in Render dashboard
+
+## Local Development
 
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd yangitaxibot
-
 # Install dependencies
-# Add your installation commands here
-```
+pip install -r yangitaxibot/requirements.txt
 
-## Usage
+# Set environment variables
+export TELEGRAM_BOT_TOKEN="your_token_here"
+export ADMIN_IDS="123456789"
 
-```bash
 # Run the bot
-# Add your run commands here
+cd yangitaxibot
+python main.py
 ```
 
-## Configuration
+## Project Structure
 
-Set up the following environment variables:
-
-- `BOT_TOKEN` - Your bot token
-- `API_KEY` - Your API key
-- Add other required configuration variables
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+```
+/workspace/
+├── render.yaml           # Render deployment configuration
+├── .gitignore           # Git ignore rules
+├── README.md            # This file
+└── yangitaxibot/
+    ├── main.py          # Main bot application
+    ├── config.py        # Configuration settings
+    ├── database.py      # Database operations
+    ├── ai_parser.py     # AI location parser
+    ├── locations.json   # Location data
+    └── requirements.txt # Python dependencies
+```
 
 ## License
 
-This project is licensed under the MIT License.
-
-## Contact
-
-For questions or support, please open an issue in the repository.
+MIT
